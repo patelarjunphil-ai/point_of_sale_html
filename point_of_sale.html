@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Point of Sale (POS) System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        /* Simple transition for a smoother UI experience */
+        .transition-all {
+            transition: all 0.3s ease-in-out;
+        }
+        /* Style for the modal backdrop */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container mx-auto p-4 lg:p-6">
+        <header class="mb-6 text-center">
+            <h1 class="text-3xl lg:text-4xl font-bold text-gray-700">Point of Sale System</h1>
+            <p id="current-time" class="text-gray-500"></p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            
+            <!-- Left Column: Search and Current Transaction -->
+            <div class="lg:col-span-2 bg-white p-6 rounded-xl shadow-lg">
+                <!-- Search Section -->
+                <div class="relative mb-6">
+                    <h2 class="text-xl font-semibold mb-3">Search Products</h2>
+                    <input type="text" id="product-search" placeholder="Start typing product name..." class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all" autocomplete="off">
+                    <div id="search-suggestions" class="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg hidden max-h-72 overflow-y-auto"></div>
+                </div>
+
+                <!-- Current Transaction Section -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-3">Current Transaction</h2>
+                    <div class="flex flex-col md:flex-row md:items-center justify-between mb-4">
+                        <div class="relative w-full md:w-1/2 mb-2 md:mb-0">
+                             <label for="customer-name" class="block text-sm font-medium text-gray-600 mb-1">Customer Name</label>
+                             <input type="text" id="customer-name" placeholder="Optional" class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all">
+                        </div>
+                        <div class="text-right">
+                           <span class="text-lg font-medium text-gray-600">Total:</span>
+                           <span id="grand-total" class="text-2xl font-bold text-indigo-600">$0.00</span>
+                        </div>
+                    </div>
+                    
+                    <div id="transaction-items-container" class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
+                                    <th scope="col" class="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</th>
+                                    <th scope="col" class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Subtotal</th>
+                                    <th scope="col" class="relative px-6 py-3">
+                                        <span class="sr-only">Remove</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody id="transaction-items" class="bg-white divide-y divide-gray-200">
+                                <!-- Transaction items will be injected here by JavaScript -->
+                                <tr id="empty-cart-row">
+                                    <td colspan="5" class="text-center py-10 text-gray-500">
+                                        Scan or search for a product to begin.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="mt-6 flex justify-end">
+                         <button id="finalize-transaction" class="bg-indigo-600 text-white font-bold py-3 px-8 rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                            Finalize Transaction
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Today's Transactions -->
+            <div class="bg-white p-6 rounded-xl shadow-lg flex flex-col">
+                <h2 class="text-xl font-semibold mb-3">Today's Transactions</h2>
+                <div id="todays-transactions-list" class="flex-grow overflow-y-auto border-t border-gray-200 -mx-6 px-6">
+                    <!-- Today's transactions will be injected here -->
+                    <p id="no-transactions-msg" class="text-center py-10 text-gray-500">No transactions recorded today.</p>
+                </div>
+                <div class="mt-6 border-t pt-4">
+                     <button id="close-day" class="w-full bg-red-600 text-white font-bold py-3 px-6 rounded-lg shadow-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+                        Close Day
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Modal for confirmation -->
+    <div id="confirmation-modal" class="fixed inset-0 z-50 items-center justify-center hidden">
+        <div class="modal-backdrop fixed inset-0"></div>
+        <div class="bg-white rounded-lg shadow-xl p-6 m-4 max-w-sm w-full relative transform transition-all scale-95 opacity-0">
+            <h3 id="modal-title" class="text-lg font-medium leading-6 text-gray-900">Confirmation</h3>
+            <div class="mt-2">
+                <p id="modal-message" class="text-sm text-gray-500">Are you sure?</p>
+            </div>
+            <div class="mt-4 flex justify-end space-x-2">
+                <button id="modal-cancel" type="button" class="px-4 py-2 bg-gray-200 text-gray-800 rounded-md hover:bg-gray-300">Cancel</button>
+                <button id="modal-confirm" type="button" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            // --- DUMMY DATA ---
+            const products = [
+                { id: 1, name: 'Espresso Machine', price: 299.99, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Espresso' },
+                { id: 2, name: 'Premium Coffee Beans (1kg)', price: 24.50, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Coffee' },
+                { id: 3, name: 'Milk Frother', price: 49.95, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Frother' },
+                { id: 4, name: 'Ceramic Coffee Mug Set (4)', price: 35.00, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Mugs' },
+                { id: 5, name: 'Pour-Over Coffee Dripper', price: 22.75, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Dripper' },
+                { id: 6, name: 'Digital Kitchen Scale', price: 19.99, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Scale' },
+                { id: 7, name: 'Gooseneck Kettle', price: 55.00, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Kettle' },
+                { id: 8, name: 'Coffee Grinder', price: 89.99, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Grinder' },
+                { id: 9, name: 'Insulated Travel Mug', price: 18.50, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Travel' },
+                { id: 10, name: 'Barista Starter Kit', price: 150.00, imageUrl: 'https://placehold.co/100x100/e2e8f0/4a5568?text=Kit' }
+            ];
+
+            // --- STATE MANAGEMENT ---
+            let currentTransactionItems = [];
+            let todaysTransactions = [];
+
+            // --- DOM SELECTORS ---
+            const productSearchInput = document.getElementById('product-search');
+            const searchSuggestions = document.getElementById('search-suggestions');
+            const transactionItemsBody = document.getElementById('transaction-items');
+            const emptyCartRow = document.getElementById('empty-cart-row');
+            const grandTotalEl = document.getElementById('grand-total');
+            const customerNameInput = document.getElementById('customer-name');
+            const finalizeBtn = document.getElementById('finalize-transaction');
+            const todaysTransactionsList = document.getElementById('todays-transactions-list');
+            const noTransactionsMsg = document.getElementById('no-transactions-msg');
+            const closeDayBtn = document.getElementById('close-day');
+            const timeEl = document.getElementById('current-time');
+            
+            // Modal Elements
+            const modal = document.getElementById('confirmation-modal');
+            const modalTitle = document.getElementById('modal-title');
+            const modalMessage = document.getElementById('modal-message');
+            const modalConfirm = document.getElementById('modal-confirm');
+            const modalCancel = document.getElementById('modal-cancel');
+            let confirmCallback = null;
+
+            // --- FUNCTIONS ---
+
+            const formatCurrency = (amount) => `$${amount.toFixed(2)}`;
+
+            // Update time every second
+            const updateTime = () => {
+                const now = new Date();
+                timeEl.textContent = now.toLocaleString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric', hour12: true });
+            };
+            
+            // Render search suggestions
+            const renderSuggestions = (filteredProducts) => {
+                if (filteredProducts.length === 0) {
+                    searchSuggestions.classList.add('hidden');
+                    return;
+                }
+                searchSuggestions.innerHTML = filteredProducts.map(p => `
+                    <div class="p-3 hover:bg-indigo-100 cursor-pointer flex items-center gap-4 suggestion-item" data-product-id="${p.id}">
+                        <img src="${p.imageUrl}" alt="${p.name}" class="w-12 h-12 object-cover rounded-md">
+                        <div>
+                            <div class="font-semibold">${p.name}</div>
+                            <div class="text-sm text-gray-600">${formatCurrency(p.price)}</div>
+                        </div>
+                    </div>
+                `).join('');
+                searchSuggestions.classList.remove('hidden');
+            };
+
+            // Add item to the current transaction
+            const addItemToTransaction = (productId) => {
+                const product = products.find(p => p.id === productId);
+                if (!product) return;
+
+                const existingItem = currentTransactionItems.find(item => item.id === productId);
+                if (existingItem) {
+                    existingItem.quantity++;
+                } else {
+                    currentTransactionItems.push({ ...product, quantity: 1 });
+                }
+                
+                renderCurrentTransaction();
+                productSearchInput.value = '';
+                searchSuggestions.classList.add('hidden');
+                productSearchInput.focus();
+            };
+
+            // Render current transaction items in the table
+            const renderCurrentTransaction = () => {
+                transactionItemsBody.innerHTML = '';
+                let grandTotal = 0;
+
+                if (currentTransactionItems.length === 0) {
+                    transactionItemsBody.appendChild(emptyCartRow);
+                    finalizeBtn.disabled = true;
+                } else {
+                    finalizeBtn.disabled = false;
+                    currentTransactionItems.forEach(item => {
+                        const subtotal = item.price * item.quantity;
+                        grandTotal += subtotal;
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center">
+                                    <div class="flex-shrink-0 h-10 w-10">
+                                        <img class="h-10 w-10 rounded-full object-cover" src="${item.imageUrl}" alt="${item.name}">
+                                    </div>
+                                    <div class="ml-4">
+                                        <div class="text-sm font-medium text-gray-900">${item.name}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-center">${formatCurrency(item.price)}</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center justify-center">
+                                    <button class="quantity-change p-1 rounded-full bg-gray-200 hover:bg-gray-300" data-id="${item.id}" data-change="-1">-</button>
+                                    <input type="number" value="${item.quantity}" class="w-16 text-center mx-2 border rounded" data-id="${item.id}" min="1">
+                                    <button class="quantity-change p-1 rounded-full bg-gray-200 hover:bg-gray-300" data-id="${item.id}" data-change="1">+</button>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">${formatCurrency(subtotal)}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                <button class="remove-item text-red-600 hover:text-red-900" data-id="${item.id}">Remove</button>
+                            </td>
+                        `;
+                        transactionItemsBody.appendChild(row);
+                    });
+                }
+                grandTotalEl.textContent = formatCurrency(grandTotal);
+            };
+            
+            // Update quantity from input or buttons
+            const updateQuantity = (productId, change) => {
+                const item = currentTransactionItems.find(i => i.id === productId);
+                if (!item) return;
+
+                if (change.type === 'input') {
+                    const newQuantity = parseInt(change.value, 10);
+                    if (newQuantity > 0) {
+                        item.quantity = newQuantity;
+                    }
+                } else {
+                    item.quantity += change;
+                }
+
+                if (item.quantity <= 0) {
+                    removeItem(productId);
+                } else {
+                    renderCurrentTransaction();
+                }
+            };
+            
+            // Remove item from transaction
+            const removeItem = (productId) => {
+                currentTransactionItems = currentTransactionItems.filter(item => item.id !== productId);
+                renderCurrentTransaction();
+            };
+
+            // Finalize the current transaction
+            const finalizeTransaction = () => {
+                if (currentTransactionItems.length === 0) return;
+
+                const transaction = {
+                    id: `T${Date.now()}`,
+                    timestamp: new Date(),
+                    customerName: customerNameInput.value || 'N/A',
+                    items: [...currentTransactionItems],
+                    total: currentTransactionItems.reduce((sum, item) => sum + (item.price * item.quantity), 0)
+                };
+
+                todaysTransactions.push(transaction);
+                currentTransactionItems = [];
+                customerNameInput.value = '';
+                
+                renderCurrentTransaction();
+                renderTodaysTransactions();
+            };
+
+            // Render the list of today's completed transactions
+            const renderTodaysTransactions = () => {
+                if (todaysTransactions.length === 0) {
+                    noTransactionsMsg.style.display = 'block';
+                    todaysTransactionsList.innerHTML = '';
+                    closeDayBtn.disabled = true;
+                } else {
+                    noTransactionsMsg.style.display = 'none';
+                    closeDayBtn.disabled = false;
+                    todaysTransactionsList.innerHTML = todaysTransactions
+                        .slice() // Create a copy to avoid reversing the original array
+                        .reverse() // Show newest first
+                        .map(t => `
+                        <div class="border-b border-gray-200 py-4">
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <p class="font-semibold">${t.customerName}</p>
+                                    <p class="text-xs text-gray-500">${t.timestamp.toLocaleTimeString()}</p>
+                                </div>
+                                <p class="font-bold text-lg text-green-600">${formatCurrency(t.total)}</p>
+                            </div>
+                            <div class="mt-2 text-sm text-gray-600">
+                                ${t.items.map(i => `<span>${i.quantity}x ${i.name}</span>`).join('<br>')}
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            };
+            
+            // Show modal
+            const showModal = (title, message, onConfirm) => {
+                modalTitle.textContent = title;
+                modalMessage.textContent = message;
+                confirmCallback = onConfirm;
+
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                setTimeout(() => {
+                    modal.querySelector('div[class*="transform"]').classList.remove('scale-95', 'opacity-0');
+                    modal.querySelector('div[class*="transform"]').classList.add('scale-100', 'opacity-100');
+                }, 10);
+            };
+
+            // Hide modal
+            const hideModal = () => {
+                modal.querySelector('div[class*="transform"]').classList.add('scale-95', 'opacity-0');
+                modal.querySelector('div[class*="transform"]').classList.remove('scale-100', 'opacity-100');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    confirmCallback = null;
+                }, 200);
+            };
+            
+            // --- EVENT LISTENERS ---
+
+            // Search input
+            productSearchInput.addEventListener('keyup', (e) => {
+                const query = e.target.value.toLowerCase();
+                if (query.length < 1) {
+                    searchSuggestions.classList.add('hidden');
+                    return;
+                }
+                const filtered = products.filter(p => p.name.toLowerCase().includes(query));
+                renderSuggestions(filtered);
+            });
+            
+            // Clicking outside search to close suggestions
+            document.addEventListener('click', (e) => {
+                if (!productSearchInput.contains(e.target) && !searchSuggestions.contains(e.target)) {
+                    searchSuggestions.classList.add('hidden');
+                }
+            });
+
+            // Selecting a suggestion
+            searchSuggestions.addEventListener('click', (e) => {
+                const item = e.target.closest('.suggestion-item');
+                if (item) {
+                    const productId = parseInt(item.dataset.productId, 10);
+                    addItemToTransaction(productId);
+                }
+            });
+            
+            // Transaction table events (quantity change, remove)
+            transactionItemsBody.addEventListener('click', e => {
+                // Quantity change buttons
+                if (e.target.classList.contains('quantity-change')) {
+                    const productId = parseInt(e.target.dataset.id, 10);
+                    const change = parseInt(e.target.dataset.change, 10);
+                    updateQuantity(productId, change);
+                }
+                // Remove item button
+                if (e.target.classList.contains('remove-item')) {
+                    const productId = parseInt(e.target.dataset.id, 10);
+                    removeItem(productId);
+                }
+            });
+
+            transactionItemsBody.addEventListener('change', e => {
+                 // Quantity input field
+                 if(e.target.type === 'number') {
+                    const productId = parseInt(e.target.dataset.id, 10);
+                    updateQuantity(productId, { type: 'input', value: e.target.value });
+                 }
+            });
+            
+            // Finalize button
+            finalizeBtn.addEventListener('click', () => {
+                 showModal(
+                    'Finalize Transaction',
+                    'Are you sure you want to complete this transaction?',
+                    () => {
+                        finalizeTransaction();
+                        hideModal();
+                    }
+                );
+            });
+            
+            // Close Day button
+            closeDayBtn.addEventListener('click', () => {
+                const totalSales = todaysTransactions.reduce((sum, t) => sum + t.total, 0);
+                const transactionCount = todaysTransactions.length;
+                showModal(
+                    'End of Day Summary',
+                    `You completed ${transactionCount} transactions today for a total of ${formatCurrency(totalSales)}. Do you want to close the day? (This is a demo, no data will be cleared).`,
+                    () => {
+                        console.log('Day closed!');
+                        // In a real app, you would archive transactions here.
+                        hideModal();
+                    }
+                );
+            });
+
+            // Modal actions
+            modalConfirm.addEventListener('click', () => {
+                if (confirmCallback) {
+                    confirmCallback();
+                }
+            });
+            modalCancel.addEventListener('click', hideModal);
+
+
+            // --- INITIALIZATION ---
+            updateTime();
+            setInterval(updateTime, 1000);
+            renderCurrentTransaction();
+            renderTodaysTransactions();
+        });
+    </script>
+</body>
+</html>
+
